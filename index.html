@@ -357,6 +357,18 @@ async function dec(blob){
    ============================================================ */
 const REQUIRED=['cliente','circuito','fecha','cuadrilla','area','division'];
 
+/* Cuadrillas que CAMBIARON de división: ese N° ya no se acepta en la división vieja
+   (las demás conservan su número: Normalización de Red queda CU 1, 2, 4, 5, 6).
+   Mismo dato que el panel SSOMA (V71) y el formulario SEG-F-010. */
+const CUAD_MOVIDAS={
+  'MANTENIMIENTO ▸ Normalización de Red':{'3':'PLANTA EXTERNA ▸ ON Negocios'}   // desde 12-dic-2026
+};
+function cuadMovidaA(){
+  const m=CUAD_MOVIDAS[($('area').value||'').trim()+' ▸ '+($('division').value||'').trim()];
+  const n=($('cuadrilla').value||'').trim().replace(/^0+(?=\d)/,'');
+  return (m&&m[n])||'';
+}
+
 /* Áreas y divisiones (duplicados ya depurados). División depende del Área. */
 const AREAS={
   'INSPECCIÓN Y DISEÑO':['Inspección y Diseño - Corporativo'],
@@ -458,6 +470,7 @@ function validateField(id){
   else if(!val){ if(activeRequired().includes(id)) msg='Campo obligatorio'; }
   else if(id==='fecha'&&isNaN(Date.parse(val))) msg='Fecha inválida';
   else if((id==='cuadrilla'||id==='circuito')&&!/^\d+$/.test(val)) msg='Solo números';
+  else if(id==='cuadrilla'&&cuadMovidaA()) msg='La cuadrilla '+val.replace(/^0+(?=\d)/,'')+' ya no es de '+$('division').value+': ahora es de '+cuadMovidaA()+'. Cambia el área y la división.';
   el.classList.toggle('invalid',!!msg);
   el.classList.toggle('valid',!msg&&(!!val||(id==='circuito'&&circuitoSN())));
   if(err)err.textContent=msg;
@@ -466,7 +479,7 @@ function validateField(id){
 function formValid(){return activeRequired().every(id=>{
   if(id==='circuito'&&circuitoSN()) return true;                 // S/N cuenta como válido
   const v=($(id).value||'').trim();
-  return v!==''&&!(id==='fecha'&&isNaN(Date.parse(v)))&&!((id==='cuadrilla'||id==='circuito')&&!/^\d+$/.test(v));})&&files.length>0&&participantesValidos();}
+  return v!==''&&!(id==='fecha'&&isNaN(Date.parse(v)))&&!((id==='cuadrilla'||id==='circuito')&&!/^\d+$/.test(v));})&&!cuadMovidaA()&&files.length>0&&participantesValidos();}
 function updateUI(){
   const req=activeRequired();
   const extra=areaEsIndividual()?1:0;                                   // participante = 1 campo obligatorio extra
@@ -480,7 +493,7 @@ REQUIRED.forEach(id=>{const el=$(id);
   const h=()=>{if(id==='area')onAreaChange();
     if(id==='cuadrilla'||id==='circuito'){const c=el.value.replace(/[^0-9]/g,'');if(c!==el.value){const p=el.selectionStart;el.value=c;try{el.setSelectionRange(p,p);}catch(e){}}} // solo números
     if(id==='cliente'){const up=el.value.toUpperCase();if(up!==el.value){const p=el.selectionStart;el.value=up;try{el.setSelectionRange(p,p);}catch(e){}}} // siempre mayúsculas
-    validateField(id);updateUI();saveDraft();};
+    validateField(id);if((id==='area'||id==='division')&&($('cuadrilla').value||'').trim())validateField('cuadrilla');updateUI();saveDraft();};
   el.addEventListener('input',h);      // texto
   el.addEventListener('change',h);     // selects
   el.addEventListener('blur',()=>validateField(id));
